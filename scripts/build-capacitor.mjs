@@ -20,12 +20,21 @@ try {
     movedProxy = true
   }
 
+  const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000"
+  console.log(`Capacitor web bundle API: ${apiUrl}`)
+  if (!process.env.NEXT_PUBLIC_API_URL) {
+    console.warn(
+      "NEXT_PUBLIC_API_URL is unset. The bundle will call http://localhost:4000, which a phone cannot reach.",
+    )
+  }
+
   const result = spawnSync(process.execPath, [nextBin, "build"], {
     stdio: "inherit",
     env: {
       ...process.env,
       CAPACITOR_BUILD: "1",
       NEXT_PUBLIC_CAPACITOR: "1",
+      NEXT_PUBLIC_API_URL: apiUrl,
     },
   })
 

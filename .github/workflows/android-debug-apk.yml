@@ -1,0 +1,103 @@
+name: Android debug APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: NEXT_PUBLIC_API_URL baked into the APK (overrides the repository variable)
+        required: false
+        type: string
+  pull_request:
+    paths:
+      - "app/**"
+      - "components/**"
+      - "lib/**"
+      - "public/**"
+      - "android/**"
+      - "capacitor.config.ts"
+      - "next.config.mjs"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "scripts/build-capacitor.mjs"
+      - "proxy.ts"
+      - ".github/workflows/android-debug-apk.yml"
+
+jobs:
+  debug-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager --install "platforms;android-36" "build-tools;35.0.0"
+
+      - name: Resolve API URL
+        id: api
+        env:
+          INPUT_API_URL: ${{ inputs.api_url }}
+          VAR_API_URL: ${{ vars.NEXT_PUBLIC_API_URL }}
+          DEFAULT_API_URL: https://financial-tracking-platform-production.up.railway.app
+        run: |
+          if [ -n "$INPUT_API_URL" ]; then
+            url="$INPUT_API_URL"
+            source="workflow input"
+          elif [ -n "$VAR_API_URL" ]; then
+            url="$VAR_API_URL"
+            source="repository variable NEXT_PUBLIC_API_URL"
+          else
+            url="$DEFAULT_API_URL"
+            source="production default"
+          fi
+          case "$url" in
+            https://*) ;;
+            *)
+              echo "NEXT_PUBLIC_API_URL must be https. Got: $url"
+              exit 1
+              ;;
+          esac
+          echo "Using $url ($source)"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - name: Build Capacitor web bundle
+        env:
+          NEXT_PUBLIC_API_URL: ${{ steps.api.outputs.url }}
+        run: pnpm build:capacitor
+
+      - name: Sync Android project
+        run: pnpm exec cap sync android
+
+      - name: Assemble debug APK
+        working-directory: android
+        run: chmod +x ./gradlew && ./gradlew assembleDebug --no-daemon
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: aurea-finanzas-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
