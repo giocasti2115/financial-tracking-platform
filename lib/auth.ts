@@ -1,3 +1,4 @@
+import { applyServerPlan, clearStoredPlan, type PlanTier } from "./entitlements"
 import { STORAGE_KEYS, storage } from "./storage"
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000"
@@ -8,6 +9,7 @@ export interface AuthUser {
   id: string
   email: string
   name?: string
+  planTier?: PlanTier
 }
 
 interface LoginResponse {
@@ -97,6 +99,7 @@ export const auth = {
     storage.remove(STORAGE_KEYS.ACCESS_TOKEN)
     storage.remove(STORAGE_KEYS.REFRESH_TOKEN)
     storage.remove(STORAGE_KEYS.USER)
+    clearStoredPlan()
   },
 
   async login(email: string, password: string): Promise<AuthUser> {
@@ -108,6 +111,7 @@ export const auth = {
 
     const data = await handleResponse<LoginResponse>(response)
     this.setSession(data.accessToken, data.refreshToken)
+    applyServerPlan(data.user?.planTier)
     this.setCurrentUser(data.user)
     return data.user
   },
@@ -121,6 +125,18 @@ export const auth = {
 
     const data = await handleResponse<LoginResponse>(response)
     this.setSession(data.accessToken, data.refreshToken)
+    applyServerPlan(data.user?.planTier)
+    this.setCurrentUser(data.user)
+    return data.user
+  },
+
+  async fetchCurrentUser(): Promise<AuthUser> {
+    const token = this.getAccessToken()
+    const response = await safeFetch(`${API_URL}/auth/me`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    })
+    const data = await handleResponse<{ user: AuthUser }>(response)
+    applyServerPlan(data.user?.planTier)
     this.setCurrentUser(data.user)
     return data.user
   },

@@ -33,7 +33,15 @@ type DbUser = {
   full_name: string | null;
   temp_password_hash: string | null;
   temp_password_expires_at: Date | null;
+  plan_tier: 'free' | 'premium';
 };
+
+const toUserPayload = (user: { id: string; email: string; full_name: string | null; plan_tier: string }) => ({
+  id: user.id,
+  email: user.email,
+  name: user.full_name ?? undefined,
+  planTier: user.plan_tier === 'premium' ? 'premium' : 'free'
+});
 
 export const AuthService = {
   register: async (
@@ -50,8 +58,8 @@ export const AuthService = {
 
     const passwordHash = await hashPassword(input.password);
     await query(
-      `INSERT INTO users (email, full_name, password_hash)
-       VALUES ($1, $2, $3)` ,
+      `INSERT INTO users (email, full_name, password_hash, plan_tier)
+       VALUES ($1, $2, $3, 'free')` ,
       [email, fullName || null, passwordHash]
     );
 
@@ -65,7 +73,7 @@ export const AuthService = {
   ) => {
     const ip = Array.isArray(meta?.ip) ? meta?.ip[0] : meta?.ip;
     const userResult = await query<DbUser>(
-      `SELECT id, email, password_hash, full_name, temp_password_hash, temp_password_expires_at
+      `SELECT id, email, password_hash, full_name, temp_password_hash, temp_password_expires_at, plan_tier
        FROM users
        WHERE email = $1`,
       [email]
@@ -99,13 +107,23 @@ export const AuthService = {
       [user.id, sessionId, refreshHash, REFRESH_TOKEN_TTL_MINUTES]
     );
 
-    const userPayload = {
-      id: user.id,
-      email: user.email,
-      name: user.full_name ?? undefined
-    };
+    return { accessToken, refreshToken, user: toUserPayload(user) };
+  },
 
-    return { accessToken, refreshToken, user: userPayload };
+  getCurrentUser: async (userId: string) => {
+    const result = await query<{ id: string; email: string; full_name: string | null; plan_tier: string }>(
+      `SELECT id, email, full_name, plan_tier
+       FROM users
+       WHERE id = $1`,
+      [userId]
+    );
+
+    const user = result.rows[0];
+    if (!user) {
+      throw createError(401, 'Invalid credentials');
+    }
+
+    return toUserPayload(user);
   },
 
   refresh: async (token: string) => {

@@ -6,6 +6,7 @@ import {
   registerSchema,
   resetPasswordSchema
 } from '../schemas/auth.js';
+import { authMiddleware } from '../middleware/auth.js';
 import { AuthService } from '../services/auth-service.js';
 import { asyncHandler } from '../utils/async-handler.js';
 
@@ -32,6 +33,15 @@ authRouter.post(
       { ip: req.ip, userAgent: req.headers['user-agent'] }
     );
     res.status(201).json(tokens);
+  })
+);
+
+authRouter.get(
+  '/me',
+  authMiddleware,
+  asyncHandler(async (req, res) => {
+    const user = await AuthService.getCurrentUser(req.auth!.userId);
+    res.json({ user });
   })
 );
 

@@ -38,6 +38,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (currentUser && refreshToken) {
         try {
           await auth.refreshAccessToken()
+          try {
+            const freshUser = await auth.fetchCurrentUser()
+            if (isMounted) setUser(freshUser)
+          } catch {
+            // La API anterior no expone /auth/me ni planTier. La sesión sigue válida.
+          }
         } catch {
           auth.signOut()
           setUser(null)
