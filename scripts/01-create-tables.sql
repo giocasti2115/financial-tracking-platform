@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS users (
   temp_password_hash TEXT,
   temp_password_expires_at TIMESTAMP WITH TIME ZONE,
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'disabled')),
+  plan_tier TEXT NOT NULL DEFAULT 'free' CHECK (plan_tier IN ('free', 'premium')),
   timezone TEXT DEFAULT 'UTC',
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
   updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()

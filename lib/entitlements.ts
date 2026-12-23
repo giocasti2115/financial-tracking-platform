@@ -61,14 +61,43 @@ export function readStoredPlan(): PlanTier | null {
   }
 }
 
+export const PLAN_CHANGED_EVENT = "aurea-plan-changed"
+
+function notifyPlanChanged() {
+  if (typeof window === "undefined") return
+  window.dispatchEvent(new Event(PLAN_CHANGED_EVENT))
+}
+
 export function persistPlan(plan: PlanTier): void {
   if (typeof localStorage === "undefined") return
 
   try {
     localStorage.setItem(PLAN_STORAGE_KEY, plan)
+    notifyPlanChanged()
   } catch {
     // El plan en memoria sigue vigente para esta sesión de cálculo.
   }
+}
+
+export function clearStoredPlan(): void {
+  if (typeof localStorage === "undefined") return
+
+  try {
+    localStorage.removeItem(PLAN_STORAGE_KEY)
+    notifyPlanChanged()
+  } catch {
+    // Sin almacenamiento, el plan vuelve al valor por defecto.
+  }
+}
+
+/** Guarda el plan que devolvió la API. Si todavía no viene, no reutiliza el plan anterior. */
+export function applyServerPlan(plan: unknown): void {
+  if (plan === "free" || plan === "premium") {
+    persistPlan(plan)
+    return
+  }
+
+  clearStoredPlan()
 }
 
 export function resolvePlan(options: ResolveOptions = {}): PlanTier {

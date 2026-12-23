@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import pinoHttp from 'pino-http';
 import type { HttpLogger, Options as PinoHttpOptions } from 'pino-http';
 import { env } from './env.js';
+import { ensurePlanTierColumn } from './lib/ensure-plan-tier.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 import { registerRoutes } from './routes/index.js';
 
@@ -54,6 +55,14 @@ registerRoutes(app);
 app.use(notFoundHandler);
 app.use(errorHandler);
 
-app.listen(env.PORT, () => {
-  console.log(`API listening on port ${env.PORT}`);
+const start = async () => {
+  await ensurePlanTierColumn();
+  app.listen(env.PORT, () => {
+    console.log(`API listening on port ${env.PORT}`);
+  });
+};
+
+start().catch((error) => {
+  console.error('API failed to start', error);
+  process.exit(1);
 });

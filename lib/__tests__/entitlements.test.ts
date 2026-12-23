@@ -1,11 +1,14 @@
 import { afterEach, describe, expect, it } from "vitest"
 import {
   PLAN_STORAGE_KEY,
+  applyServerPlan,
   canAccess,
+  clearStoredPlan,
   getDefaultPlan,
   getEntitlementMode,
   isPremium,
   persistPlan,
+  readStoredPlan,
   resolvePlan,
 } from "../entitlements"
 
@@ -109,5 +112,35 @@ describe("entitlements", () => {
     expect(memory.get(PLAN_STORAGE_KEY)).toBe("premium")
     expect(isPremium()).toBe(true)
     expect(canAccess("projections")).toBe(true)
+  })
+
+  it("stores the server plan and falls back when the API omits it", () => {
+    process.env[modeKey] = "enforce"
+    process.env[planKey] = "free"
+    const memory = new Map<string, string>()
+    globalThis.localStorage = {
+      getItem: (key: string) => memory.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        memory.set(key, value)
+      },
+      removeItem: (key: string) => {
+        memory.delete(key)
+      },
+      clear: () => memory.clear(),
+      key: () => null,
+      length: 0,
+    } as Storage
+
+    applyServerPlan("premium")
+    expect(readStoredPlan()).toBe("premium")
+    expect(isPremium()).toBe(true)
+
+    applyServerPlan(undefined)
+    expect(readStoredPlan()).toBeNull()
+    expect(isPremium()).toBe(false)
+
+    applyServerPlan("premium")
+    clearStoredPlan()
+    expect(memory.has(PLAN_STORAGE_KEY)).toBe(false)
   })
 })
